@@ -8,6 +8,9 @@ ALL_H = $(shell find external include -name \*.hpp)
 all: example-inc example-c example pthash
 test: example-inc
 	./example-inc
+# all encoders only with CXXFLAGS=-DPTHASH_ENABLE_ALL_ENCODERS
+test-matrix: pthash
+	ENCODERS="partitioned_compact dictionary_dictionary elias_fano" test/compiled_matrix.sh ./pthash
 
 pthash-example.hpp: example-c
 	./example-c

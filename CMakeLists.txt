@@ -43,7 +43,7 @@ if(NOT TARGET PTHASH)
   option(PTHASH_USE_SANITIZERS "Use asan,ubsan" FALSE)
   if (PTHASH_USE_SANITIZERS)
     MESSAGE(STATUS "Using sanitizers. Compiling with flags: -fsanitize=address,undefined -fno-omit-frame-pointer")
-    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -fdiagnostics-all-candidates)
+    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
   endif()
 
@@ -64,10 +64,12 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 
   add_executable(example-c src/example-c.cpp)
   target_link_libraries(example-c PRIVATE PTHASH)
-  add_custom_command(OUTPUT pthash-example.hpp
+  add_custom_command(OUTPUT pthash-example.hpp pthash-example-sorted-keys.dat
     COMMAND ./example-c
     DEPENDS example-c)
   add_executable(example-inc src/example-inc.cpp pthash-example.hpp)
+  # the generated pthash-example.hpp, before any in the source dir
+  target_include_directories(example-inc BEFORE PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
   target_link_libraries(example-inc PRIVATE PTHASH)
 
   enable_testing()
