@@ -1,3 +1,4 @@
+#include <fstream>
 #include <iostream>
 #include <vector>
 #include <stdint.h>
@@ -5,70 +6,55 @@
 #include "pthash-static.hpp"
 #include "pthash-example.hpp"  // by example-c dumped hash function
 
-#define ARRAY_SIZE(a) (sizeof(a) / sizeof(a[0]))
+/*
+    Checks the function compiled by example-c against its keys.
+    The keys are read from its files, as the order of its random keys depends on the
+    C++ library (std::shuffle), and so the indices of the order-preserving lookup.
+*/
+static std::vector<uint64_t> read_keys(const char* filename) {
+    std::ifstream file(filename);
+    std::vector<uint64_t> keys;
+    for (uint64_t key; file >> key;) keys.push_back(key);
+    return keys;
+}
 
 int main() {
-    int errs = 0;
-    /* generated with example-c and seed 1234567890 */
-    const uint64_t num_keys = 10000;
-    const struct tests {
-        uint64_t key;
-        pthash::bucket_id_type result;
-    } testkeys[] = {{14850040288104027728ul, 5525}, // table[0]
-                    {17066051041297866773ul, 7023}, // table[1]
-                    {8211335932744827829ul, 4361},  // table[2]
-                    {4393478487291976123ul, 2619},  // table[3]
-                    {4407862767680125922ul, 4990},  // table[4]
-                    {7838933779379963275ul, 8656},  // table[5]
-                    {11606948423242176078ul, 5989}, // table[6]
-                    {16650011335128101246ul, 7853}, // table[7]
-                    {17373920153359927576ul, 3064}, // table[8]
-                    {11951887939135090952ul, 5436}, // table[9]
-                    /*invalid:*/
-                    {3UL, 0}};
-    // the keys in lookup order, as the unordered lookup returns the position
-    std::ifstream sorted_keys_file("pthash-example-sorted-keys.dat");
-    std::vector<uint64_t> table(num_keys);
-    // std::fill(table.begin(), table.end(), 0UL);
-    // this only works for minimal phf's, else fill it with a unique NOTFOUND sentinel
-    for (uint64_t i = 0; i < num_keys; ++i) {
-        sorted_keys_file >> table[i];
+    // the keys in their original order, and in lookup order
+    const std::vector<uint64_t> keys = read_keys("pthash-example-keys.dat");
+    const std::vector<uint64_t> table = read_keys("pthash-example-sorted-keys.dat");
+    if (keys.empty() || keys.size() != table.size()) {
+        std::cerr << "ERROR: missing keys of example-c\n";
+        return 1;
     }
-    sorted_keys_file.close();
-
-    for (pthash::bucket_id_type i = 0; i < ARRAY_SIZE(testkeys); i++) {
-        uint64_t key = testkeys[i].key;
-        pthash::bucket_id_type result = pthash_unordered_lookup(key);
-        std::cout << "pthash_unordered_lookup(" << key << ") = " << result << "\n";
-        if (result < num_keys) {
-            if (table[result] != key) {
-                if (i == ARRAY_SIZE(testkeys) - 1) {
-                    std::cout << "table[" << result << "] => " << table[result]
-                              << " (false-positive)\n";
-                    continue;  // should not be found
-                }
-                std::cerr << "ERROR: table[" << result << "] => " << table[result] << " != " << key
-                          << ", should be [" << testkeys[i].result << "]\n";
-                errs++;
-            } else {
-                std::cout << "table[" << result << "] => " << table[result] << " == " << key << "\n";
+    const uint64_t num_keys = keys.size();
+    uint64_t errs = 0;
+    for (uint64_t i = 0; i < num_keys; i++) {
+        const uint64_t key = keys[i];
+        const pthash::bucket_id_type p = pthash_unordered_lookup(key);
+        if (p >= num_keys || table[p] != key) {
+            if (errs++ < 10) {
+                std::cerr << "ERROR: pthash_unordered_lookup(" << key << ") = " << p << '\n';
             }
-        } else {
-            std::cerr << "ERROR: " << result << " > ARRAY_SIZE(testkeys)\n";
-            errs++;
+            continue;
         }
-
-        pthash::bucket_id_type result1 = pthash_lookup(key);
-        std::cout << i << ": pthash_lookup(" << key << ") = " << result1 << "\n";
-        if (result1 != i) {
-            if (i == ARRAY_SIZE(testkeys) - 1) {
-                std::cout << " (false-positive)\n";
-                continue; // should not be found
+        /* the builtin ordered pthash_lookup with the included index table */
+        const pthash::bucket_id_type index = pthash_lookup(key);
+        if (index != i) {
+            if (errs++ < 10) {
+                std::cerr << "ERROR: pthash_lookup(" << key << ") = " << index << " != " << i
+                          << '\n';
             }
-            std::cerr << "ERROR: " << result1 << " != " << i << " (index_table["
-                      << testkeys[i].result << " ])\n";
-            errs++;
+        }
+        if (i < 10) {
+            std::cout << i << ": pthash_unordered_lookup(" << key << ") = " << p
+                      << ", pthash_lookup = " << index << '\n';
         }
     }
+    /* a key not in the set is mapped to some position: a false-positive, detected by the table */
+    const uint64_t invalid = 3;
+    const pthash::bucket_id_type p = pthash_unordered_lookup(invalid);
+    std::cout << "pthash_unordered_lookup(" << invalid << ") = " << p << ", table[" << p
+              << "] = " << table[p] << (table[p] != invalid ? " (false-positive)" : "") << '\n';
+    std::cout << num_keys << " keys, " << errs << " errors\n";
     return errs ? 1 : 0;
 }

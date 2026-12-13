@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstring>
+
 // See also https://github.com/jermp/bench_hash_functions
 
 namespace pthash {
@@ -65,23 +67,15 @@ static uint64_t MurmurHash2_64(void const* key, size_t len, uint64_t seed) {
 
     uint64_t h = seed ^ (len * m);
 
-#if defined(__arm) || defined(__arm__)
+    // the key may be unaligned: memcpy is a single load where allowed, and is no UB
     const size_t ksize = sizeof(uint64_t);
     const unsigned char* data = (const unsigned char*)key;
     const unsigned char* end = data + (std::size_t)(len / 8) * ksize;
-#else
-    const uint64_t* data = (const uint64_t*)key;
-    const uint64_t* end = data + (len / 8);
-#endif
 
     while (data != end) {
-#if defined(__arm) || defined(__arm__)
         uint64_t k;
         memcpy(&k, data, ksize);
         data += ksize;
-#else
-        uint64_t k = *data++;
-#endif
 
         k *= m;
         k ^= k >> r;

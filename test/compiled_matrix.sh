@@ -67,7 +67,7 @@ fi
 export ROOT SEED
 export PTHASH=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 export CXX=${CXX:-c++}
-export CXXFLAGS=${CXXFLAGS:--O1 -g -Wall -Wextra -Wno-missing-braces -Wno-unused-function -march=native -fsanitize=address,undefined -fno-omit-frame-pointer}
+export CXXFLAGS=${CXXFLAGS:--O1 -g -Wall -Wextra -Wno-missing-braces -Wno-unused-function -march=native -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer}
 export WORK=$(mktemp -d "${TMPDIR:-/tmp}/pthash-compiled.XXXXXX")
 ENCODERS=${ENCODERS:-compact partitioned_compact compact_compact dictionary dictionary_dictionary elias_fano dictionary_elias_fano sdc}
 JOBS=${JOBS:-$(nproc)}

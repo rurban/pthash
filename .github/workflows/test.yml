@@ -54,6 +54,6 @@ jobs:
         CXX: ${{ matrix.cxx }}
         CXXFLAGS: >-
           -O1 -g -Wall -Wextra -Wno-missing-braces -Wno-unused-function -march=native
-          -fsanitize=address,undefined -fno-omit-frame-pointer
+          -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
           ${{ matrix.cxxflags }} ${{ matrix.define }}
       run: test/compiled_matrix.sh build/pthash
