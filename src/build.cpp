@@ -26,69 +26,27 @@ struct build_parameters {
  * and seperately:
  * - emit the raw keys table (appended or extra): --keys
  */
-template <typename Function, typename Iterator, typename Keytype>
+template <typename Function, typename Iterator>
 void save_keys(Function f, build_parameters<Iterator> const& params, const std::string key_type)
 {
     Iterator query = params.keys;
-    std::vector<bucket_id_type> index_table(f.num_keys());
+    // a non-minimal function has positions up to its table size
+    const uint64_t num_positions = Function::minimal ? f.num_keys() : f.table_size();
+    std::vector<bucket_id_type> index_table(num_positions);
     for (bucket_id_type i = 0; i < f.num_keys(); i++) {
         auto const &key = *query;
         bucket_id_type p = f(key);
-        index_table[p] = p;
+        index_table[p] = i;
         query++;
     }
     // optimize space
-    compact compact_table;
-    compact_table.encode(index_table.begin(), f.num_keys());
+    bits::compact_vector compact_table;
+    compact_table.build(index_table.begin(), num_positions);
 
     if (params.compile || (params.keys_filename.find(".hpp") != std::string::npos)) {
-        // Keytype
-        if (params.keys_filename == params.output_filename) { // append keys
-            std::ofstream out;
-            out.open(params.keys_filename, std::ios::app);
-            out << "\n"
-                "/* the order-preserving variant. */\n";
-            // number of keys: bucket_id_type
-#ifdef PTHASH_ENABLE_LARGE_BUCKET_ID_TYPE
-            out << "uint64_t";
-#else
-            out << "uint32_t";
-#endif
-            out << " pthash_lookup(const " << key_type.c_str() << " key) {\n"
-                "  using namespace pthash;\n"
-                "  /* sorted table key indices, needed to lookup the keys.\n"
-                "  static const struct compact index_table = ";
-            out.close();
-            essentials::save("compact_table", compact_table, params.keys_filename.c_str(),
-                             std::ios::app);
-            out.open(params.keys_filename, std::ios::app);
-            out << "  return index_table[pthash_unordered_lookup(key)];\n";
-            out << "}\n";
-            out.close();
-        } else {
-            std::ofstream out;
-            out.open(params.keys_filename);
-            out << pthash_static_header_coda();
-            out << "\n"
-                "/* the order-preserving variant. */\n";
-            // number of keys: bucket_id_type
-#ifdef PTHASH_ENABLE_LARGE_BUCKET_ID_TYPE
-            out << "uint64_t";
-#else
-            out << "uint32_t";
-#endif
-            out << " pthash_lookup(const " << key_type.c_str() << " key) {\n"
-                "  using namespace pthash;\n"
-                "  /* sorted table key indices, needed to lookup the keys.\n"
-                "  static const struct compact index_table = ";
-            out.close();
-            essentials::save("compact_table", compact_table, params.keys_filename.c_str(),
-                             std::ios::app);
-            out.open(params.keys_filename, std::ios::app);
-            out << "  return index_table[pthash_unordered_lookup(key)];\n";
-            out << "}\n";
-            out.close();
-        }
+        // append to the compiled function, or to its own header
+        compile_ordered(compact_table, key_type, params.keys_filename,
+                        params.keys_filename == params.output_filename);
     } else {
         essentials::save(compact_table, params.keys_filename.c_str());
     }
@@ -189,11 +147,17 @@ void build_benchmark(Builder& builder, build_timings const& timings,
         result.add("keys_filename", params.keys_filename.c_str());
     result.print_line();
 
+    // for now only string or u64 key types
+    Iterator query = params.keys;
+    const std::string key_type =
+        (essentials::demangle(typeid(*query).name()).find("string") != std::string::npos)
+            ? "std::string"
+            : "uint64_t";
     if (params.output_filename != "") {
         if (params.compile) {
             if (config.verbose_output)
                 essentials::logger("compile to " + params.output_filename);
-            essentials::save("f", f, params.output_filename.c_str());
+            compile(f, key_type, params.output_filename);
         } else {
             if (config.verbose_output)
                 essentials::logger("saving data structure to disk...");
@@ -203,13 +167,7 @@ void build_benchmark(Builder& builder, build_timings const& timings,
     if (params.keys_filename != "") {
         if (config.verbose_output)
             essentials::logger("compile keys index_table to " + params.keys_filename);
-        Iterator query = params.keys;
-        // for now only string or u64 key types
-        std::string key_type = essentials::demangle(typeid(*query).name());
-        if (key_type.find("string") != std::string::npos)
-            save_keys<Function, Iterator, std::string>(f, params, "std::string");
-        else
-            save_keys<Function, Iterator, uint64_t>(f, params, "uint64_t");
+        save_keys<Function, Iterator>(f, params, key_type);
     }
     if (config.verbose_output)
         essentials::logger("DONE");

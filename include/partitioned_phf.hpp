@@ -10,7 +10,7 @@ namespace pthash {
 
 template <typename Hasher, typename Encoder, bool Minimal>
 struct partitioned_phf {
-private:
+    // public, as the dumped array of partitions needs the type
     struct partition {
 #ifdef PTHASH_STATIC
         partition() {}
@@ -44,7 +44,8 @@ private:
 
         template <typename Visitor, typename T>
         static void visit_impl(const std::string, Visitor& visitor, T&& t) {
-            visitor.dump("partition(");
+            visitor.dump(essentials::demangle(typeid(T).name()));
+            visitor.dump("(");
             visitor.visit("offset", t.offset);
             visitor.dump(", ");
             visitor.visit("f", t.f);
@@ -52,7 +53,6 @@ private:
         }
     };
 
-public:
     typedef Encoder encoder_type;
     static constexpr bool minimal = Minimal;
 
@@ -218,25 +218,20 @@ private:
 
     template <typename Visitor, typename T>
     static void visit_impl(const std::string, Visitor& visitor, T&& t) {
-        //Iterator keys = t.m_partitions.f.m_keys;
-        //std::string key_type = essentials::demangle(typeid(*keys).name());
-        //if (key_type.find("string") != std::string::npos)
-        //    visitor.dump(pthash_static_lookup_coda("std::string"));
-        //else
-            visitor.dump(pthash_static_lookup_coda("uint64_t"));
-        std::string type = essentials::demangle(typeid(t).name());
-        visitor.dump(type);
-        visitor.dump(" f(\n    ");
+        visitor.dump(essentials::demangle(typeid(T).name()));
+        visitor.dump("(\n    ");
         visitor.visit("m_seed", t.m_seed);
         visitor.dump(",\n    ");
         visitor.visit("m_num_keys", t.m_num_keys);
         visitor.dump(",\n    ");
         visitor.visit("m_table_size", t.m_table_size);
         visitor.dump(",\n    ");
+        visitor.visit("m_bucketer", t.m_bucketer);
+        visitor.dump(",\n    ");
         visitor.visit("m_partitions", t.m_partitions);
         visitor.dump(",\n    ");
         visitor.visit("m_is_string", t.m_is_string);
-    visitor.dump(");\n  return f(key);\n}\n");
+        visitor.dump(")");
     }
     
     uint64_t m_seed;

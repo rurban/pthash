@@ -161,10 +161,8 @@ private:
     }
     template <typename Visitor, typename T>
     static void visit_impl(const std::string, Visitor& visitor, T&& t) {
-        visitor.dump(pthash_static_lookup_coda(/*key_type*/)); // TODO
-        std::string type = essentials::demangle(typeid(T).name());
-        visitor.dump(type);
-        visitor.dump(" f(\n    ");
+        visitor.dump(essentials::demangle(typeid(T).name()));
+        visitor.dump("(\n    ");
         visitor.visit("m_seed", t.m_seed);
         visitor.dump(",\n    ");
         visitor.visit("m_num_keys", t.m_num_keys);
@@ -180,7 +178,7 @@ private:
         visitor.visit("m_free_slots", t.m_free_slots);
         visitor.dump(",\n    ");
         visitor.visit("m_is_string", t.m_is_string);
-        visitor.dump(");\n  return f(key);\n}\n");  // TODO f<key_type>()
+        visitor.dump(")");
     }
 
     uint64_t m_seed;

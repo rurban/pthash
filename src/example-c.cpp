@@ -33,7 +33,7 @@ void test(std::vector<uint64_t> &keys, pthash::build_configuration &config) {
     /* Serialize the data structure to ascii and binary files */
     std::string output_filename_c("pthash-example.hpp");
     std::cout << "serializing the function to " << output_filename_c << std::endl;
-    essentials::save("f", f, output_filename_c.c_str());
+    compile(f, key_type, output_filename_c);
 
     const std::string keys_filename("pthash-example-keys.dat");
     std::ofstream keys_file(keys_filename);
@@ -63,25 +63,7 @@ void test(std::vector<uint64_t> &keys, pthash::build_configuration &config) {
     bits::compact_vector compact_table;
     compact_table.build(index_table.begin(), f.num_keys());
 
-    std::ofstream out;
-    out.open(output_filename_c, std::ios::app);
-    out << "\n"
-        "/* the order-preserving variant. */\n";
-    // number of keys: bucket_id_type
-#ifdef PTHASH_ENABLE_LARGE_BUCKET_ID_TYPE
-    out << "uint64_t";
-#else
-    out << "uint32_t";
-#endif
-    out << " pthash_lookup(const " << key_type.c_str() << " key) {\n"
-        "  using namespace pthash;\n"
-        "  /* sorted table key indices, needed to lookup the keys. */\n"
-        "  static const bits::compact_vector index_table = ";
-    out.close();
-    essentials::save("compact_table", compact_table, output_filename_c.c_str(), std::ios::app);
-    out.open(output_filename_c, std::ios::app);
-    out << ";\n  return index_table[pthash_unordered_lookup(key)];\n}\n";
-    out.close();
+    compile_ordered(compact_table, key_type, output_filename_c, true);
 
     std::string output_filename("pthash-example.bin");
     std::cout << "serializing the function to " << output_filename << std::endl;

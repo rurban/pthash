@@ -21,20 +21,43 @@ namespace pthash {
         // size: 177
         return pthash_static_coda;
     }
-    const std::string pthash_static_lookup_coda(const std::string key_type = "uint64_t") {
-        // size: 177 + 83
-        char func[128];
-        snprintf(func, sizeof(func), "%s pthash_unordered_lookup(const %s key) {\n"
-                 "  using namespace pthash;\n  ",
-                 // number of keys: bucket_id_type
+    /* The head of a dumped lookup function. inline, as it is defined in a header. */
+    const std::string pthash_static_function(const std::string name, const std::string key_type) {
+        // number of keys: bucket_id_type
 #ifdef PTHASH_ENABLE_LARGE_BUCKET_ID_TYPE
-                 "uint64_t"
+        const std::string result_type("uint64_t");
 #else
-                 "uint32_t"
+        const std::string result_type("uint32_t");
 #endif
-                 , key_type.c_str());
-        std::string result (pthash_static_coda);
-        return result + std::string(func);
+        return "inline " + result_type + " " + name + "(const " + key_type + "& key) {\n"
+               "  using namespace pthash;\n";
+    }
+    const std::string pthash_static_lookup_coda(const std::string key_type = "uint64_t") {
+        return pthash_static_coda + pthash_static_function("pthash_unordered_lookup", key_type);
+    }
+
+    /* Compile the function f to a C++ header, as pthash_unordered_lookup(key).
+       The function is dumped as static object, with nested constructor calls for its members. */
+    template <typename Function>
+    void compile(Function& f, const std::string& key_type, const std::string& filename) {
+        essentials::saver visitor(filename.c_str());
+        visitor.dump(pthash_static_lookup_coda(key_type));
+        visitor.visit("f", f);
+        visitor.dump("  return f(key);\n}\n");
+    }
+
+    /* Compile the order-preserving pthash_lookup(key), to the header of pthash_unordered_lookup
+       or to its own header. The index_table holds the key indices by their positions. */
+    template <typename IndexTable>
+    void compile_ordered(IndexTable& index_table, const std::string& key_type,
+                         const std::string& filename, const bool append) {
+        essentials::saver visitor(filename.c_str(), append ? std::ios::app : std::ios::trunc);
+        if (!append) visitor.dump(pthash_static_header_coda());
+        visitor.dump("\n/* the order-preserving variant. */\n");
+        visitor.dump(pthash_static_function("pthash_lookup", key_type));
+        visitor.dump("  /* sorted table key indices, needed to lookup the keys. */\n");
+        visitor.visit("index_table", index_table);
+        visitor.dump("  return index_table[pthash_unordered_lookup(key)];\n}\n");
     }
 
 struct compact {

@@ -26,7 +26,8 @@ int main() {
                     {11951887939135090952ul, 5436}, // table[9]
                     /*invalid:*/
                     {3UL, 0}};
-    std::ifstream sorted_keys_file("pthash-example-keys.dat");
+    // the keys in lookup order, as the unordered lookup returns the position
+    std::ifstream sorted_keys_file("pthash-example-sorted-keys.dat");
     std::vector<uint64_t> table(num_keys);
     // std::fill(table.begin(), table.end(), 0UL);
     // this only works for minimal phf's, else fill it with a unique NOTFOUND sentinel
