@@ -590,7 +590,7 @@ int main(int argc, char** argv) {
 
     if (!parser.parse()) return 1;
     if (parser.get<bool>("version")) {
-        std::cout << "pthash 2.0.0" << std::endl;
+        std::cout << "pthash 2.1.0" << std::endl;
         return 0;
     }
 
