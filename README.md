@@ -48,12 +48,25 @@ by illustrating its functionalities through some examples.
 
 ### Table of contents
 
+* [Installing on Fedora](#installing-on-fedora)
 * [Integration](#integration)
 * [Compiling the benchmark and example code](#compiling-the-code)
 * [Quick start](#quick-start)
 * [Build examples](#build-examples)
 * [Reading keys from standard input ](#reading-keys-from-standard-input)
 * [Benchmarks](#benchmarks)
+
+Installing on Fedora
+-----
+Packages for Fedora 43, 44, 45 and rawhide (x86_64 and aarch64) are in the
+[rurban/pthash](https://copr.fedorainfracloud.org/coprs/rurban/pthash/) COPR repository:
+
+    sudo dnf copr enable rurban/pthash
+    sudo dnf install pthash pthash-devel
+
+`pthash` contains the `pthash` tool and its man page, `pthash-devel` the headers,
+with their dependencies, in `/usr/include/pthash`. Compile with
+`-std=c++17 -I/usr/include/pthash -pthread`.
 
 Integration
 -----
