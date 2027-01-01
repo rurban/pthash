@@ -1,0 +1,8 @@
+PTHash computes fast and compact minimal perfect hash functions for
+large key sets. Besides building, saving and loading functions, it
+compiles a built function into a C++ header with static tables,
+optionally with ordered lookup and an embedded key table, so the
+function needs no loading at run time.
+
+This port installs the pthash command line tool and the header-only
+C++17 library; compile with -I/usr/local/include/pthash.
